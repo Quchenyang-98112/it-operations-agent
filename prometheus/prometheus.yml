@@ -1,0 +1,64 @@
+# ============================================
+# Prometheus 配置文件
+# 智能运维Agent系统 - 监控数据源
+# ============================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'idc-primary'
+    environment: 'production'
+
+# 告警规则文件
+rule_files:
+  - 'alert_rules.yml'
+
+# 抓取配置
+scrape_configs:
+  # 1. Prometheus自身监控
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # 2. IT运维Agent系统指标
+  - job_name: 'itops-agent'
+    metrics_path: '/api/v1/metrics'
+    static_configs:
+      - targets: ['localhost:8000']
+        labels:
+          service: 'itops-agent'
+
+  # 3. 服务器Node Exporter (每台被监控服务器安装node_exporter)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets:
+          # 在此添加被监控服务器的IP:9100
+          # - '192.168.1.101:9100'
+          # - '192.168.1.102:9100'
+          # - '192.168.1.103:9100'
+        labels:
+          group: 'servers'
+
+  # 4. 网络设备SNMP Exporter
+  - job_name: 'snmp-exporter'
+    static_configs:
+      - targets:
+          # 在此添加网络设备SNMP Exporter地址
+          # - '192.168.1.1:9116'
+        labels:
+          group: 'network'
+
+  # 5. 进程监控 (process-exporter)
+  - job_name: 'process-exporter'
+    static_configs:
+      - targets:
+          # - '192.168.1.101:9256'
+        labels:
+          group: 'process'
+
+# Alertmanager配置 (可选)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ['localhost:9093']

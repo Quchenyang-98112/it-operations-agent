@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>故障模拟测试面板 - iT Operations Agent</title>
+    <style>
+        :root {
+            --bg: #0d1117; --card: #161b22; --border: #30363d;
+            --text: #c9d1d9; --muted: #8b949e; --accent: #58a6ff;
+            --danger: #f85149; --warning: #d2991d; --success: #3fb950;
+            --radius: 8px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+        
+        /* Header */
+        .header { background:var(--card); border-bottom:1px solid var(--border); padding:14px 28px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; }
+        .header h1 { font-size:18px; display:flex; align-items:center; gap:10px; }
+        .header-badge { font-size:11px; background:rgba(88,166,255,0.15); color:var(--accent); padding:3px 10px; border-radius:12px; }
+        .btn { padding:7px 16px; border-radius:6px; border:1px solid var(--border); background:var(--card); color:var(--text); cursor:pointer; font-size:13px; transition:all 0.15s; font-family:inherit; display:inline-flex; align-items:center; gap:6px; }
+        .btn:hover { border-color:var(--accent); background:#1a2332; }
+        .btn-primary { background:#238636; border-color:#238636; color:#fff; font-weight:600; }
+        .btn-primary:hover { background:#2ea043; }
+        .btn-danger { background:var(--danger); border-color:var(--danger); color:#fff; }
+        .btn-warning { background:#9e6a03; border-color:#9e6a03; color:#fff; }
+        .btn-sm { padding:4px 10px; font-size:11px; }
+        .btn-lg { padding:12px 24px; font-size:15px; }
+
+        /* Layout */
+        .container { max-width:1400px; margin:0 auto; padding:20px 28px; display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+        @media (max-width:1100px) { .container { grid-template-columns:1fr; } }
+
+        .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+        .panel-header { padding:14px 18px; border-bottom:1px solid var(--border); font-weight:600; font-size:14px; display:flex; align-items:center; justify-content:space-between; }
+        .panel-body { padding:16px 18px; max-height:600px; overflow-y:auto; }
+
+        /* 场景卡片 */
+        .scenario-card { background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:14px; margin-bottom:10px; cursor:pointer; transition:all 0.15s; display:flex; gap:12px; align-items:flex-start; }
+        .scenario-card:hover { border-color:var(--accent); background:#151f2b; }
+        .scenario-card.running { border-color:var(--warning); opacity:0.7; pointer-events:none; }
+        .scenario-card.done { border-color:var(--success); }
+        .scenario-card.failed { border-color:var(--danger); }
+        .scenario-num { width:30px; height:30px; background:var(--border); border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; flex-shrink:0; }
+        .scenario-card.done .scenario-num { background:#238636; }
+        .scenario-card.failed .scenario-num { background:var(--danger); }
+        .scenario-info { flex:1; min-width:0; }
+        .scenario-info .name { font-weight:600; font-size:13px; margin-bottom:4px; }
+        .scenario-info .meta { font-size:11px; color:var(--muted); display:flex; gap:10px; flex-wrap:wrap; }
+        .scenario-info .device { color:var(--accent); }
+        .tag { font-size:10px; padding:1px 6px; border-radius:8px; background:rgba(210,153,29,0.15); color:var(--warning); }
+        .tag.cpu { background:rgba(248,81,73,0.15); color:var(--danger); }
+        .tag.memory { background:rgba(130,87,229,0.15); color:#a371f7; }
+        .tag.disk { background:rgba(59,185,80,0.15); color:var(--success); }
+        .tag.network { background:rgba(88,166,255,0.15); color:var(--accent); }
+        .tag.service { background:rgba(242,120,75,0.15); color:#f2784b; }
+        .tag.temperature { background:rgba(86,211,200,0.15); color:#56d3c8; }
+
+        /* 结果区 */
+        .result-item { padding:12px; border-bottom:1px solid var(--border); font-size:13px; animation:fadeIn 0.3s ease; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+        .result-item .title { font-weight:600; margin-bottom:4px; }
+        .result-detail { margin-top:8px; padding:10px; background:var(--bg); border-radius:4px; font-size:12px; line-height:1.6; }
+        .result-detail .step { padding:6px 0; border-bottom:1px solid var(--border); }
+        .result-detail .step:last-child { border-bottom:none; }
+        .cmd { font-family:'Courier New',monospace; background:#0a0e14; padding:4px 8px; border-radius:3px; font-size:11px; color:#7ee787; display:block; margin:4px 0; overflow-x:auto; white-space:pre-wrap; }
+
+        /* 进度条 */
+        .progress-bar { height:4px; background:var(--border); border-radius:2px; margin:12px 0; overflow:hidden; }
+        .progress-fill { height:100%; background:var(--accent); transition:width 0.3s; border-radius:2px; }
+
+        /* 日志 */
+        .log-entry { font-family:'Courier New',monospace; font-size:11px; padding:3px 0; color:var(--muted); border-bottom:1px solid rgba(48,54,61,0.3); }
+        .log-entry.error { color:var(--danger); }
+        .log-entry.success { color:var(--success); }
+        .log-entry.info { color:var(--accent); }
+
+        /* 弹窗 */
+        .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:200; }
+        .modal-overlay.show { display:flex; }
+        .modal { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); width:90%; max-width:750px; max-height:85vh; overflow-y:auto; padding:28px; }
+        .modal h2 { font-size:17px; margin-bottom:16px; }
+        .modal-close { float:right; background:none; border:none; color:var(--muted); font-size:22px; cursor:pointer; }
+        .section-title { font-size:13px; color:var(--accent); font-weight:600; margin:16px 0 8px; text-transform:uppercase; letter-spacing:0.5px; }
+
+        /* Toast */
+        .toast { position:fixed; top:20px; right:20px; z-index:300; padding:12px 20px; border-radius:6px; color:#fff; font-size:13px; animation:fadeIn 0.3s ease; }
+        .toast-error { background:var(--danger); }
+        .toast-success { background:var(--success); }
+        .toast-info { background:var(--accent); color:#000; }
+
+        /* 响应式 */
+        @media (max-width:768px) {
+            .container { padding:12px; }
+            .header { padding:10px 14px; }
+            .header h1 { font-size:15px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="toastArea"></div>
+
+    <div class="header">
+        <h1>🧪 故障模拟测试面板 <span class="header-badge">Agent Test Lab</span></h1>
+        <div style="display:flex;gap:8px;align-items:center">
+            <span id="serverStatus" style="font-size:12px;color:var(--muted)">检查连接...</span>
+            <button class="btn btn-danger btn-sm" onclick="resetAll()">🗑 重置数据</button>
+            <button class="btn btn-primary" onclick="runAll()">🚀 一键运行全部(12场景)</button>
+            <a href="/" class="btn" style="text-decoration:none">🏠 回Dashboard</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 左侧：场景列表 -->
+        <div>
+            <div class="panel">
+                <div class="panel-header">
+                    📋 故障场景列表
+                    <span id="scenarioCount" style="font-size:12px;color:var(--muted)">加载中...</span>
+                </div>
+                <div class="panel-body" id="scenarioList">
+                    <p style="color:var(--muted);text-align:center;padding:30px">加载场景中...</p>
+                </div>
+            </div>
+
+            <!-- 快捷操作 -->
+            <div class="panel" style="margin-top:16px">
+                <div class="panel-header">⚡ 快捷批量操作</div>
+                <div class="panel-body" style="display:flex;flex-wrap:wrap;gap:8px">
+                    <button class="btn btn-sm" onclick="runCategory('cpu')">🔥 只跑CPU故障(2个)</button>
+                    <button class="btn btn-sm" onclick="runCategory('memory')">🧠 只跑内存故障(2个)</button>
+                    <button class="btn btn-sm" onclick="runCategory('disk')">💾 只跑磁盘故障(2个)</button>
+                    <button class="btn btn-sm" onclick="runCategory('network')">🌐 只跑网络故障(3个)</button>
+                    <button class="btn btn-sm" onclick="runCategory('service')">⚙️ 只跑服务故障(2个)</button>
+                    <button class="btn btn-sm" onclick="runCategory('temperature')">❄️ 只跑环境故障(1个)</button>
+                    <button class="btn btn-sm" onclick="runHard()">⭐⭐⭐ 只跑高难度(5个)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：执行结果 + 日志 -->
+        <div>
+            <div class="panel">
+                <div class="panel-header">
+                    📊 执行结果
+                    <span style="font-size:12px;color:var(--muted)">
+                        检测: <span id="detectedCount">0</span>/
+                        <span id="totalRun">0</span>
+                    </span>
+                </div>
+                <div id="progressContainer" style="display:none;padding:0 18px">
+                    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+                    <div style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:8px" id="progressText">准备中...</div>
+                </div>
+                <div class="panel-body" id="resultList">
+                    <p style="color:var(--muted);text-align:center;padding:30px">点击左侧场景开始测试</p>
+                </div>
+            </div>
+
+            <div class="panel" style="margin-top:16px">
+                <div class="panel-header">📝 运行日志</div>
+                <div class="panel-body" id="logArea" style="max-height:250px;font-family:'Courier New',monospace;font-size:11px">
+                    <p style="color:var(--muted)">等待操作...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 场景详情弹窗 -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal">
+            <button class="modal-close" onclick="closeDetail()">&times;</button>
+            <div id="detailContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = '/api/v1';
+        let scenarios = [];
+        let runCount = 0;
+        let detectedCount = 0;
+        const results = [];
+
+        function log(msg, type='') {
+            const area = document.getElementById('logArea');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${time}] ${msg}`;
+            area.prepend(entry);
+            if (area.children.length > 100) area.lastChild.remove();
+        }
+
+        function toast(msg, type='info') {
+            const el = document.createElement('div');
+            el.className = `toast toast-${type}`;
+            el.textContent = msg;
+            document.getElementById('toastArea').appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        // 初始化：加载场景
+        async function init() {
+            // 检查服务
+            try {
+                const r = await fetch(`${API}/dashboard/stats`);
+                if (r.ok) {
+                    document.getElementById('serverStatus').innerHTML = '<span style="color:var(--success);font-size:12px">● 服务已连接</span>';
+                    log('后端服务连接成功', 'success');
+                }
+            } catch(e) {
+                document.getElementById('serverStatus').innerHTML = '<span style="color:var(--danger);font-size:12px">● 服务未连接</span>';
+                log('后端服务未连接! 请启动 python main.py', 'error');
+                return;
+            }
+
+            // 加载场景
+            try {
+                const r = await fetch(`${API}/simulator/scenarios`);
+                const d = await r.json();
+                scenarios = d.scenarios;
+                document.getElementById('scenarioCount').textContent = `共${d.total}个场景`;
+                renderScenarios();
+                log(`已加载 ${d.total} 个故障场景`, 'success');
+            } catch(e) {
+                log('加载场景失败: ' + e, 'error');
+            }
+        }
+
+        function renderScenarios() {
+            const container = document.getElementById('scenarioList');
+            const categoryNames = {
+                cpu:'CPU故障', memory:'内存故障', disk:'磁盘故障',
+                network:'网络故障', service:'服务故障', temperature:'环境故障', cascade:'级联故障'
+            };
+            const diffs = {easy:'⭐', medium:'⭐⭐', hard:'⭐⭐⭐'};
+            
+            let html = '';
+            scenarios.forEach((s, i) => {
+                const statusClass = s._status || '';
+                const statusIcon = statusClass === 'done' ? ' ✅' : statusClass === 'failed' ? ' ❌' : statusClass === 'running' ? ' ⏳' : '';
+                html += `
+                <div class="scenario-card ${statusClass}" id="scenario-${s.id}" onclick="runScenario(${s.id})" title="${s.description}">
+                    <div class="scenario-num">${s.id}</div>
+                    <div class="scenario-info">
+                        <div class="name">${s.name}${statusIcon}</div>
+                        <div class="meta">
+                            <span class="device">🖥 ${s.device_name}</span>
+                            <span class="tag ${s.category}">${categoryNames[s.category]||s.category}</span>
+                            <span>${diffs[s.difficulty]||''} ${s.difficulty}</span>
+                        </div>
+                    </div>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function updateScenarioStatus(id, status) {
+            const s = scenarios.find(s => s.id === id);
+            if (s) s._status = status;
+            renderScenarios();
+            document.getElementById('scenario-'+id)?.scrollIntoView({behavior:'smooth',block:'center'});
+        }
+
+        // 运行单个场景
+        async function runScenario(id) {
+            const card = document.getElementById('scenario-'+id);
+            if (card?.classList.contains('running')) return;
+
+            updateScenarioStatus(id, 'running');
+            const s = scenarios.find(s => s.id === id);
+            log(`▶ 启动场景${id}: ${s?.name||''}`, 'info');
+
+            try {
+                const t0 = Date.now();
+                const r = await fetch(`${API}/simulator/run/${id}`, {method:'POST'});
+                const d = await r.json();
+                const elapsed = ((Date.now()-t0)/1000).toFixed(1);
+
+                runCount++;
+                if (d.fault_detected) detectedCount++;
+                updateCounters();
+
+                updateScenarioStatus(id, d.fault_detected ? 'done' : 'failed');
+                log(`✓ 场景${id}完成 (${elapsed}秒) - ${d.fault_detected?'检测到故障':'未检测到'}`, d.fault_detected?'success':'error');
+
+                // 添加到结果列表
+                results.unshift(d);
+                renderResults();
+
+                if (d.fault_detected) {
+                    toast(`✅ ${s?.name||''}: 检测到 [${d.fault_severity}] 级别故障`, 'success');
+                } else {
+                    toast(`⚠ ${s?.name||''}: 未检测到故障`, 'error');
+                }
+            } catch(e) {
+                updateScenarioStatus(id, 'failed');
+                log(`✗ 场景${id}失败: ${e}`, 'error');
+                toast(`❌ 场景${id}执行失败`, 'error');
+            }
+        }
+
+        // 运行全部
+        async function runAll() {
+            if (!confirm('将依次运行全部12个故障场景，耗时约2-3分钟。确认？')) return;
+            
+            // 重置
+            try { await fetch(`${API}/simulator/reset`, {method:'POST'}); } catch(e){}
+            log('🚀 开始运行全部故障场景...', 'info');
+            toast('开始运行全部12个场景...', 'info');
+
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('totalRun').textContent = '0';
+            document.getElementById('detectedCount').textContent = '0';
+            results.length = 0;
+            runCount = 0;
+            detectedCount = 0;
+            scenarios.forEach(s => s._status = '');
+            renderScenarios();
+            renderResults();
+
+            try {
+                const t0 = Date.now();
+                const r = await fetch(`${API}/simulator/run-all`, {method:'POST', headers:{'Content-Type':'application/json'}});
+                const d = await r.json();
+                const elapsed = ((Date.now()-t0)/1000).toFixed(1);
+
+                runCount = d.total_scenarios;
+                detectedCount = d.detected;
+                updateCounters();
+
+                d.results.forEach(res => {
+                    updateScenarioStatus(res.scenario_id, res.fault_detected ? 'done' : 'failed');
+                    results.unshift(res);
+                    log(`  ${res.fault_detected?'✓':'✗'} 场景${res.scenario_id}: ${res.scenario_name} [${res.fault_severity||'无'}]`,
+                        res.fault_detected?'success':'error');
+                });
+                renderResults();
+
+                document.getElementById('progressFill').style.width = '100%';
+                document.getElementById('progressText').textContent = '全部完成!';
+                log(`🏁 全部完成! ${detectedCount}/${runCount} 场景检测到故障 (总耗时${elapsed}秒)`, 'success');
+                toast(`🏁 完成! ${detectedCount}/${runCount} 检测到故障`, 'success');
+                
+                setTimeout(() => {
+                    document.getElementById('progressContainer').style.display = 'none';
+                }, 3000);
+            } catch(e) {
+                log('批量运行失败: ' + e, 'error');
+                document.getElementById('progressContainer').style.display = 'none';
+            }
+        }
+
+        // 按分类运行
+        async function runCategory(cat) {
+            const names = {cpu:'CPU故障', memory:'内存故障', disk:'磁盘故障', network:'网络故障', service:'服务故障', temperature:'环境故障'};
+            const catScenes = scenarios.filter(s => s.category === cat);
+            if (!catScenes.length) return;
+            if (!confirm(`运行"${names[cat]||cat}"分类的 ${catScenes.length} 个场景？`)) return;
+
+            log(`▶ 开始运行${names[cat]}分类 (${catScenes.length}个场景)`, 'info');
+            document.getElementById('progressContainer').style.display = 'block';
+            let done = 0;
+            
+            for (const s of catScenes) {
+                await runScenario(s.id);
+                done++;
+                document.getElementById('progressFill').style.width = `${(done/catScenes.length)*100}%`;
+                document.getElementById('progressText').textContent = `${done}/${catScenes.length}`;
+                if (done < catScenes.length) await sleep(1500);
+            }
+            
+            document.getElementById('progressContainer').style.display = 'none';
+            toast(`✅ ${names[cat]}测试完成`, 'success');
+        }
+
+        // 只跑高难度
+        async function runHard() {
+            const hard = scenarios.filter(s => s.difficulty === 'hard');
+            if (!confirm(`运行 ${hard.length} 个高难度场景？`)) return;
+            log('▶ 开始运行高难度场景', 'info');
+            document.getElementById('progressContainer').style.display = 'block';
+            for (let i=0; i<hard.length; i++) {
+                await runScenario(hard[i].id);
+                document.getElementById('progressFill').style.width = `${((i+1)/hard.length)*100}%`;
+                document.getElementById('progressText').textContent = `${i+1}/${hard.length}`;
+                if (i < hard.length-1) await sleep(1500);
+            }
+            document.getElementById('progressContainer').style.display = 'none';
+        }
+
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+        // 重置
+        async function resetAll() {
+            if (!confirm('确认清除所有测试数据？')) return;
+            try {
+                await fetch(`${API}/simulator/reset`, {method:'POST'});
+                results.length = 0;
+                runCount = 0;
+                detectedCount = 0;
+                scenarios.forEach(s => s._status = '');
+                renderScenarios();
+                renderResults();
+                updateCounters();
+                log('✓ 测试数据已重置', 'success');
+                toast('数据已重置', 'success');
+            } catch(e) {
+                log('重置失败: ' + e, 'error');
+            }
+        }
+
+        function updateCounters() {
+            document.getElementById('totalRun').textContent = runCount;
+            document.getElementById('detectedCount').textContent = detectedCount;
+        }
+
+        // 渲染结果列表
+        function renderResults() {
+            const container = document.getElementById('resultList');
+            if (!results.length) {
+                container.innerHTML = '<p style="color:var(--muted);text-align:center;padding:30px">暂无结果，点击左侧场景开始测试</p>';
+                return;
+            }
+            
+            const sevColors = {critical:'var(--danger)',warning:'var(--warning)',info:'var(--muted)'};
+            let html = '';
+            results.forEach((r,i) => {
+                const sev = r.fault_severity || 'none';
+                const sevColor = sevColors[sev] || 'var(--muted)';
+                
+                html += `<div class="result-item">
+                    <div class="title">
+                        <span style="color:${sevColor};font-size:16px">${r.fault_detected?'●':'○'}</span>
+                        [#${r.scenario_id}] ${r.scenario_name}
+                        ${r.fault_detected ? `<span style="color:${sevColor}">[${sev.toUpperCase()}]</span>` : '<span style="color:var(--muted)">[无故障]</span>'}
+                    </div>`;
+                
+                if (r.fault_detected && r.fault_id) {
+                    html += `<div style="font-size:12px;color:var(--muted);margin:4px 0">
+                        ${r.fault_title||''} | 故障ID:${r.fault_id} | 审批步骤:${r.approvals_count}个
+                        | <a href="/" style="color:var(--accent);font-size:11px" target="_blank">去Dashboard审批 →</a>
+                    </div>`;
+                    
+                    if (r.approvals?.length) {
+                        html += `<div class="result-detail">`;
+                        r.approvals.forEach(a => {
+                            const riskColor = {high:'var(--danger)',medium:'var(--warning)',low:'var(--success)'}[a.risk_level]||'var(--muted)';
+                            html += `<div class="step">
+                                <strong>步骤${a.step_number}:</strong> ${a.agent_proposal}
+                                <span style="color:${riskColor};font-size:11px">[风险:${a.risk_level}]</span>
+                                <span class="cmd">$ ${a.agent_action||''}</span>
+                            </div>`;
+                        });
+                        html += `</div>`;
+                    }
+                }
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        // 场景详情弹窗
+        async function showDetail(id) {
+            const s = scenarios.find(s => s.id === id);
+            if (!s) return;
+            
+            const detailContent = document.getElementById('detailContent');
+            detailContent.innerHTML = `
+                <h2>场景 ${s.id}: ${s.name}</h2>
+                <div class="section-title">📋 场景描述</div>
+                <p style="font-size:13px;color:var(--muted);white-space:pre-wrap;line-height:1.8">${s.description}</p>
+                <div class="section-title">🎯 预期结果</div>
+                <p style="font-size:13px">${s.expected}</p>
+                <div class="section-title">📊 模拟指标 (${s.metrics_keys.length}项)</div>
+                <p style="font-size:12px;color:var(--muted)">${s.metrics_keys.join(', ')}</p>
+                <div style="margin-top:16px">
+                    <button class="btn btn-primary" onclick="closeDetail();runScenario(${s.id})">▶ 立即运行此场景</button>
+                </div>
+            `;
+            document.getElementById('detailModal').classList.add('show');
+        }
+
+        function closeDetail() {
+            document.getElementById('detailModal').classList.remove('show');
+        }
+
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') runAll();
+        });
+
+        // 初始化
+        init();
+    </script>
+</body>
+</html>

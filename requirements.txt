@@ -1,0 +1,63 @@
+# ============================================
+# 智能运维Agent系统 - Python依赖
+# ============================================
+
+# Web框架
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+websockets==12.0
+
+# 数据验证
+pydantic==2.5.2
+pydantic-settings==2.1.0
+
+# 数据库
+sqlalchemy==2.0.23
+aiosqlite==0.19.0
+alembic==1.13.0
+
+# 监控集成
+prometheus-client==0.19.0
+prometheus-api-client==0.5.3
+
+# 异步任务
+httpx==0.25.2
+aiohttp==3.9.1
+
+# LLM集成 (可选，用于智能分析)
+openai==1.6.1
+
+# 工具类
+python-multipart==0.0.6
+python-jose==3.3.0
+cryptography==41.0.7
+passlib==1.7.4
+jinja2==3.1.2
+pyyaml==6.0.1
+
+# 定时任务
+apscheduler==3.10.4
+
+# 系统监控
+psutil==5.9.6
+
+# 日志
+loguru==0.7.2
+
+# WebSocket支持
+sio==0.2.0
+python-socketio==5.11.0
+
+# 报告生成
+weasyprint==60.1
+python-docx==1.1.0
+openpyxl==3.1.2
+matplotlib==3.8.2
+
+# 网络工具
+ping3==4.0.4
+paramiko==3.4.0
+asyncssh==2.14.2
+
+# 序列化
+orjson==3.9.10

@@ -1,0 +1,46 @@
+# ============================================
+# 监控目标配置
+# 定义需要监控的服务器和网络设备
+# ============================================
+
+# --- 服务器设备 ---
+servers:
+  # - name: "Web服务器01"
+  #   ip: "192.168.1.101"
+  #   type: "server"
+  #   location: "A机房-3号机柜"
+  #   exporter_port: 9100
+  #   snmp_community: "public"
+  
+  # - name: "数据库服务器01"
+  #   ip: "192.168.1.102"
+  #   type: "server"
+  #   location: "A机房-4号机柜"
+  #   exporter_port: 9100
+
+  # 示例：本地开发机
+  - name: "本地服务器"
+    ip: "127.0.0.1"
+    type: "server"
+    location: "本地"
+    exporter_port: 9100
+
+# --- 网络设备 ---
+network_devices:
+  # - name: "核心交换机01"
+  #   ip: "192.168.1.1"
+  #   type: "switch"
+  #   location: "A机房-网络柜"
+  #   snmp_community: "public"
+  
+  # - name: "出口路由器01"
+  #   ip: "10.0.0.1"
+  #   type: "router"
+  #   location: "A机房-网络柜"
+  #   snmp_community: "public"
+
+# --- 监控端点 ---
+exporters:
+  node_exporter_port: 9100
+  process_exporter_port: 9256
+  snmp_exporter_port: 9116
